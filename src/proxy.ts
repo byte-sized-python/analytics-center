@@ -14,6 +14,11 @@ function notConfiguredResponse(request: NextRequest) {
 }
 
 export async function proxy(request: NextRequest) {
+  // The daily schedule can't sign in; the route checks CRON_SECRET itself.
+  if (request.nextUrl.pathname === "/api/analytics-snapshot") {
+    return NextResponse.next();
+  }
+
   if (!isAuth0Configured()) {
     return notConfiguredResponse(request);
   }

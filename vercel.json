@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "analytics-snapshot": {
+      "schedule": "0 6 * * *",
+      "path": "/api/analytics-snapshot",
+      "requestMethod": "GET"
+    }
+  }
+}
