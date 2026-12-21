@@ -72,7 +72,8 @@ async function snapshotSite(project: VercelProject, nowMs: number, webDays: numb
     { merge: true }
   );
   const days = lastCompleteDays(nowMs, webDays);
-  for (const day of days) await snapshotWebDay(project, day);
+  // Newest first: if Vercel rejects the oldest day at the retention edge, the newer days are already saved.
+  for (const day of [...days].reverse()) await snapshotWebDay(project, day);
   return { days: days.length };
 }
 
@@ -104,26 +105,36 @@ async function snapshotYoutubeTotals(nowMs: number) {
   });
 }
 
-export async function runSnapshot(opts: { webDays: number; youtubeDays: number; nowMs?: number }): Promise<SnapshotResult> {
-  const nowMs = opts.nowMs ?? Date.now();
-  const names = trackedNames();
-  const projects = await listProjects(100);
-  const byName = new Map(projects.map((p) => [p.name, p]));
-
-  const sites = await Promise.all(
+async function snapshotSites(names: string[], nowMs: number, webDays: number): Promise<SnapshotResult["sites"]> {
+  let byName: Map<string, VercelProject>;
+  try {
+    byName = new Map((await listProjects(100)).map((p) => [p.name, p]));
+  } catch (err) {
+    const error = `Listing Vercel projects failed: ${err instanceof Error ? err.message : String(err)}`;
+    return names.map((name) => ({ name, days: 0, error }));
+  }
+  return Promise.all(
     names.map(async (name) => {
       const project = byName.get(name);
       if (!project) return { name, days: 0, error: "No Vercel project with this name" };
       try {
-        return { name, ...(await snapshotSite(project, nowMs, opts.webDays)) };
+        return { name, ...(await snapshotSite(project, nowMs, webDays)) };
       } catch (err) {
         return { name, days: 0, error: err instanceof Error ? err.message : String(err) };
       }
     })
   );
+}
 
+export async function runSnapshot(opts: { webDays: number; youtubeDays: number; nowMs?: number }): Promise<SnapshotResult> {
+  const nowMs = opts.nowMs ?? Date.now();
+  const names = trackedNames();
+  // Web and YouTube run side by side and fail independently, so a Vercel
+  // outage can't cost the day's YouTube lifetime totals (unrecoverable later).
+  const sitesTask = snapshotSites(names, nowMs, opts.webDays);
   // Daily stats (OAuth) and lifetime totals (API key) fail independently.
   const [daily, totals] = await Promise.allSettled([snapshotYoutubeDaily(nowMs, opts.youtubeDays), snapshotYoutubeTotals(nowMs)]);
+  const sites = await sitesTask;
   const errors = [daily, totals].filter((r) => r.status === "rejected").map((r) => String((r as PromiseRejectedResult).reason?.message ?? r));
   const youtube: SnapshotResult["youtube"] = {
     days: daily.status === "fulfilled" ? daily.value : 0,
