@@ -53,6 +53,10 @@ export async function listSavedSites(): Promise<SavedSite[]> {
 export const firstWebDay = (siteId: string) => firstDay("webDaily", `${siteId}_`);
 export const readWebDays = (siteId: string, from: string, to: string) => readRange<WebDay>("webDaily", `${siteId}_`, from, to);
 
-export const firstYoutubeDay = () => firstDay("youtubeDaily");
+/** Daily stats and lifetime totals are saved independently, so either can start first. */
+export async function firstYoutubeDay(): Promise<string | null> {
+  const firsts = await Promise.all([firstDay("youtubeDaily"), firstDay("youtubeTotals")]);
+  return firsts.filter((d): d is string => d !== null).sort()[0] ?? null;
+}
 export const readYoutubeDays = (from: string, to: string) => readRange<AnalyticsRow>("youtubeDaily", "", from, to);
 export const readYoutubeTotals = (from: string, to: string) => readRange<YoutubeTotal>("youtubeTotals", "", from, to);

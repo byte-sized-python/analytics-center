@@ -14,9 +14,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "This endpoint takes no parameters" }, { status: 400, headers: CORS });
   }
   try {
+    // Switches are read last, so one turned off while totals load is still honored.
+    const totals = await getTotals();
     const { switches } = await getSettings();
-    const anyOn = Object.values(switches).some(Boolean);
-    const metrics = anyOn ? pickPublic(await getTotals(), switches) : {};
+    const metrics = pickPublic(totals, switches);
     // One minute, with no stale-while-revalidate, bounds how long a metric outlives being turned off.
     return NextResponse.json({ metrics }, { headers: { ...CORS, "cache-control": "public, max-age=0, s-maxage=60" } });
   } catch (err) {

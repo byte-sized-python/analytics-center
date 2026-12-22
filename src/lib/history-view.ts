@@ -91,9 +91,10 @@ function pctChange(curr: number, prev: number | null) {
   return prev === null || prev === 0 ? null : ((curr - prev) / prev) * 100;
 }
 
+/** `rows` must already be sorted by `by`, as mergeRows returns them. */
 function toList(rows: Row[], by: "visitors" | "pageviews", label: (key: string) => string, limit = 8) {
   const total = rows.reduce((a, r) => a + r[by], 0) || 1;
-  const max = Math.max(1, ...rows.map((r) => r[by]));
+  const max = Math.max(1, rows[0]?.[by] ?? 0);
   return rows.slice(0, limit).map((r) => ({
     label: r.key === "Others" ? "Other" : label(r.key),
     valueFmt: fmtNum(r[by]),
@@ -214,7 +215,9 @@ async function youtubeHistory(days: string[], buckets: Bucket[]) {
   const minutes = sum(current, (r) => r.estimatedMinutesWatched);
   const net = sum(current, (r) => r.subscribersGained - r.subscribersLost);
 
-  const charts = [
+  // With only lifetime totals saved, zeros here would read as "no views".
+  const hasDaily = current.length > 0;
+  const charts = !hasDaily ? [] : [
     {
       title: "Views over time",
       ...buildChart(
@@ -245,17 +248,20 @@ async function youtubeHistory(days: string[], buckets: Bucket[]) {
   ];
 
   return {
-    savedDays: current.length,
-    kpis,
+    savedDays: days.filter((d) => byDay.has(d) || totalByDay.has(d)).length,
+    kpis: hasDaily ? kpis : [],
     charts,
     lists: [],
     siteTotals: [],
     truncated: false,
     csv: [
       ["date", "views", "minutes_watched", "subscribers_gained", "subscribers_lost", "total_subscribers"],
-      ...current.map((r) =>
-        [r.date, r.views, r.estimatedMinutesWatched, r.subscribersGained, r.subscribersLost, totalByDay.get(r.date)?.subscriberCount ?? ""].map(String)
-      ),
+      ...days.flatMap((date) => {
+        const r = byDay.get(date);
+        const total = totalByDay.get(date);
+        if (!r && !total) return [];
+        return [[date, r?.views, r?.estimatedMinutesWatched, r?.subscribersGained, r?.subscribersLost, total?.subscriberCount].map((v) => String(v ?? ""))];
+      }),
     ],
   };
 }

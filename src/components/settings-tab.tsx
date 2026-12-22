@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { PUBLIC_METRICS, type PublicMetricKey } from "@/lib/public-metrics";
-import type { PublicStatsAdmin } from "@/app/api/settings/public-stats/route";
+import type { PublicStatsAdmin, SwitchSaved } from "@/app/api/settings/public-stats/route";
 import { fmtNum } from "@/lib/chart-math";
 
 const ENDPOINT = "/api/public-stats";
@@ -36,16 +36,16 @@ export default function SettingsTab() {
     setSaving(metric);
     setError(null);
     try {
-      const saved = await readJson(
+      const saved: SwitchSaved = await readJson(
         await fetch("/api/settings/public-stats", {
           method: "PATCH",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ metric, on }),
         })
       );
-      setSettings((s) => s && { ...s, ...saved });
+      setSettings((s) => s && { ...s, switches: { ...s.switches, [saved.metric]: saved.on }, updatedBy: saved.updatedBy, updatedAt: saved.updatedAt });
     } catch (err) {
-      setError(`That change wasn't saved. ${err instanceof Error ? err.message : ""}`);
+      setError(`Couldn't confirm that change. Reload to see what's saved. ${err instanceof Error ? err.message : ""}`);
     } finally {
       setSaving(null);
     }
@@ -76,7 +76,7 @@ export default function SettingsTab() {
         <div style={{ background: "rgba(255,255,255,0.92)", border: "1px solid var(--slate-200)", borderRadius: 16, boxShadow: "var(--shadow-card)", padding: "4px 22px" }}>
           {PUBLIC_METRICS.map((m, i) => {
             const on = settings.switches[m.key];
-            const value = settings.totals[m.key];
+            const value = settings.totals?.[m.key] ?? null;
             return (
               <div key={m.key} style={{ display: "flex", alignItems: "center", gap: 16, padding: "16px 0", borderTop: i ? "1px solid var(--slate-100)" : "none" }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -84,7 +84,7 @@ export default function SettingsTab() {
                   <div style={{ fontSize: 12.5, color: "var(--slate-500)", marginTop: 2 }}>{m.detail}</div>
                 </div>
                 <span style={{ fontSize: value === null ? 12.5 : 15, fontWeight: value === null ? 500 : 700, color: value === null ? "var(--slate-500)" : "var(--bsp-ink)", whiteSpace: "nowrap" }}>
-                  {value === null ? "Nothing saved yet" : fmtNum(value)}
+                  {value === null ? settings.totals ? "Nothing saved yet" : "Value unavailable" : fmtNum(value)}
                 </span>
                 <button
                   role="switch"

@@ -1,16 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth0, isAllowedEmail } from "@/lib/auth0";
-import { isMetricKey, type MetricValues } from "@/lib/public-metrics";
+import { isMetricKey, type MetricValues, type PublicMetricKey } from "@/lib/public-metrics";
 import { getSettings, getTotals, setSwitch, type PublicStatsSettings } from "@/lib/public-stats";
 
 export const dynamic = "force-dynamic";
 
-export type PublicStatsAdmin = PublicStatsSettings & { totals: MetricValues };
+export type SwitchSaved = { metric: PublicMetricKey; on: boolean; updatedBy: string; updatedAt: number };
+export type PublicStatsAdmin = PublicStatsSettings & { totals: MetricValues | null };
 
 // proxy.ts already requires a signed-in @bytesizedpython.org user for this path.
 export async function GET() {
   try {
-    const [settings, totals] = await Promise.all([getSettings(), getTotals()]);
+    const [settings, totals] = await Promise.all([
+      getSettings(),
+      // The switches must stay usable even when the value previews can't load.
+      getTotals().catch((err) => {
+        console.error("Totals preview failed", err);
+        return null;
+      }),
+    ]);
     return NextResponse.json({ ...settings, totals } satisfies PublicStatsAdmin);
   } catch (err) {
     console.error("Settings read failed", err);
@@ -31,7 +39,8 @@ export async function PATCH(req: NextRequest) {
   }
   try {
     await setSwitch(body.metric, body.on, session.user.email!);
-    return NextResponse.json(await getSettings());
+    // Confirms this write only. Reading settings back could fail and make a saved change look unsaved.
+    return NextResponse.json({ metric: body.metric, on: body.on, updatedBy: session.user.email!, updatedAt: Date.now() } satisfies SwitchSaved);
   } catch (err) {
     console.error("Settings write failed", err);
     return NextResponse.json({ error: "Couldn't save to Firebase." }, { status: 502 });

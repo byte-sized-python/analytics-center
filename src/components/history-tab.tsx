@@ -172,6 +172,8 @@ export default function HistoryTab() {
   }
 
   const data = vm?.data ?? null;
+  // After a failed load or half-typed dates, `data` still belongs to the previous selection.
+  const canExport = data !== null && query !== null && !loading && !error;
   const missing = data ? data.totalDays - data.savedDays : 0;
   const shownFrom = preset ? (data?.from ?? "") : from;
   const shownTo = preset ? (data?.to ?? "") : to;
@@ -205,7 +207,7 @@ export default function HistoryTab() {
             <span style={muted}>to</span>
             <input type="date" aria-label="To" value={shownTo} min={shownFrom || undefined} max={vm?.lastDay} onChange={(e) => editDate("to", e.target.value)} style={control} />
           </div>
-          <button disabled={!data || loading} onClick={() => data && downloadCsv(data.csv, `history-${data.from}-to-${data.to}.csv`)} style={{ ...control, cursor: "pointer", opacity: data && !loading ? 1 : 0.5 }}>
+          <button disabled={!canExport} onClick={() => data && downloadCsv(data.csv, `history-${data.from}-to-${data.to}.csv`)} style={{ ...control, cursor: "pointer", opacity: canExport ? 1 : 0.5 }}>
             Export CSV
           </button>
         </div>
@@ -224,7 +226,7 @@ export default function HistoryTab() {
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 16, opacity: loading ? 0.6 : 1, transition: "opacity .15s var(--ease-smooth)" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 16 }} className="kpi-grid">
+          {data.kpis.length > 0 && <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 16 }} className="kpi-grid">
             {data.kpis.map((k) => (
               <div key={k.label} style={{ ...card, padding: "18px 20px", display: "flex", flexDirection: "column", gap: 10 }}>
                 <span style={{ fontSize: 13, color: "var(--slate-500)", fontWeight: 500 }}>{k.label}</span>
@@ -236,7 +238,7 @@ export default function HistoryTab() {
                 )}
               </div>
             ))}
-          </div>
+          </div>}
 
           {data.charts.map((c) => (
             <ChartCard key={c.title} chart={c} subtitle={GRAIN_LABEL[data.grain]} />
