@@ -83,6 +83,12 @@ body {
   transform: translateY(-2px);
 }
 
+.history-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+
 /* Responsive utilities */
 @media (max-width: 768px) {
   .mobile-stack {

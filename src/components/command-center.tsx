@@ -5,9 +5,11 @@ import type { SiteMeta } from "@/lib/command-center-data";
 import { RANGE_META, type CommandCenterViewModel, type RangeKey } from "@/lib/analytics-view";
 import { worldDots } from "@/lib/world-dots";
 import YoutubeTab from "@/components/youtube-tab";
+import HistoryTab from "@/components/history-tab";
+import SettingsTab from "@/components/settings-tab";
 import TrendChart from "@/components/trend-chart";
 
-type Tab = "vercel" | "youtube";
+type Tab = "vercel" | "youtube" | "history" | "settings";
 
 const RANGE_OPTIONS: { id: RangeKey; label: string }[] = [
   { id: "24h", label: "24h" },
@@ -139,6 +141,8 @@ export default function CommandCenter({
               [
                 { id: "vercel" as const, label: "Vercel" },
                 { id: "youtube" as const, label: "YouTube" },
+                { id: "history" as const, label: "History" },
+                { id: "settings" as const, label: "Settings" },
               ]
             ).map((t) => (
               <button
@@ -311,18 +315,24 @@ export default function CommandCenter({
                 [
                   { id: "vercel" as const, label: "Vercel" },
                   { id: "youtube" as const, label: "YouTube" },
+                  { id: "history" as const, label: "History" },
+                  { id: "settings" as const, label: "Settings" },
                 ]
               ).map((t) => (
                 <button
                   key={t.id}
-                  onClick={() => setTab(t.id)}
+                  onClick={() => {
+                    setTab(t.id);
+                    // Only the Vercel tab has more to pick in this menu.
+                    if (t.id !== "vercel") setSidebarOpen(false);
+                  }}
                   style={{
                     flex: 1,
                     border: "none",
                     cursor: "pointer",
                     padding: "8px 0",
                     borderRadius: 999,
-                    fontSize: 13.5,
+                    fontSize: 12.5,
                     fontWeight: 600,
                     fontFamily: "var(--font-body)",
                     background: tab === t.id ? "#fff" : "transparent",
@@ -415,6 +425,18 @@ export default function CommandCenter({
       {tab === "youtube" && (
         <div style={{ maxWidth: 1440, margin: "0 auto", padding: "26px 32px 72px" }} className="main-container">
           <YoutubeTab />
+        </div>
+      )}
+
+      {tab === "history" && (
+        <div style={{ maxWidth: 1440, margin: "0 auto", padding: "26px 32px 72px" }} className="main-container">
+          <HistoryTab />
+        </div>
+      )}
+
+      {tab === "settings" && (
+        <div style={{ maxWidth: 1440, margin: "0 auto", padding: "26px 32px 72px" }} className="main-container">
+          <SettingsTab />
         </div>
       )}
 

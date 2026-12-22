@@ -29,6 +29,8 @@ Analytics Center is an internal dashboard for Byte-Sized Python leadership to vi
 - Overview dashboard with key metrics (visitors, pageviews, bounce).
 - Time-range filtering and date comparison.
 - Page- and section-level analytics.
+- History tab: daily snapshots saved in Firestore, for looking back past the 31 days Vercel keeps.
+- Public stats: `GET /api/public-stats` needs no sign-in and returns `{ "metrics": { ... } }` with only the totals switched on in the Settings tab. Every metric starts off.
 - Lightweight frontend built with TypeScript.
 - Designed for internal use and fast access.
 

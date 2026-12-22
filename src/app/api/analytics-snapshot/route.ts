@@ -1,6 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
+import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
-import { MAX_WEB_DAYS, runSnapshot } from "@/lib/analytics-snapshot";
+import { MAX_WEB_DAYS, REFRESH_WEB_DAYS, runSnapshot } from "@/lib/analytics-snapshot";
+import { PUBLIC_STATS_TAG } from "@/lib/public-stats";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -26,12 +28,14 @@ export async function GET(req: NextRequest) {
   }
 
   // Defaults rewrite the last few days so a missed run heals itself.
-  // Backfill: ?days=31&youtubeDays=4000 (YouTube keeps full history).
-  const webDays = intParam(req, "days", 3, MAX_WEB_DAYS);
+  // Backfill: ?days=31&youtubeDays=4000 (YouTube keeps full history). If Vercel's
+  // hourly limit cuts it off, run it again an hour later to do what's left.
+  const webDays = intParam(req, "days", REFRESH_WEB_DAYS, MAX_WEB_DAYS);
   const youtubeDays = intParam(req, "youtubeDays", 7, 5000);
 
   try {
     const result = await runSnapshot({ webDays, youtubeDays });
+    revalidateTag(PUBLIC_STATS_TAG, { expire: 0 });
     const failed = result.sites.some((s) => s.error) || Boolean(result.youtube.error);
     // A 500 marks the run as failed in the schedule's execution history.
     return NextResponse.json(result, { status: failed ? 500 : 200 });
