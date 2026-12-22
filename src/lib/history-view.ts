@@ -91,12 +91,13 @@ function pctChange(curr: number, prev: number | null) {
   return prev === null || prev === 0 ? null : ((curr - prev) / prev) * 100;
 }
 
-/** `rows` must already be sorted by `by`, as mergeRows returns them. */
-function toList(rows: Row[], by: "visitors" | "pageviews", label: (key: string) => string, limit = 8) {
+function toList(lists: (Row[] | undefined)[], by: "visitors" | "pageviews", label: (key: string) => string, limit = 8) {
+  // Different raw keys can share a label (Vercel reports the home page as both "" and "/"), so merge again by label.
+  const rows = mergeRows([mergeRows(lists).map((r) => ({ ...r, key: r.key === "Others" ? "Other" : label(r.key) }))], by);
   const total = rows.reduce((a, r) => a + r[by], 0) || 1;
   const max = Math.max(1, rows[0]?.[by] ?? 0);
   return rows.slice(0, limit).map((r) => ({
-    label: r.key === "Others" ? "Other" : label(r.key),
+    label: r.key,
     valueFmt: fmtNum(r[by]),
     share: Math.round((r[by] / total) * 100),
     pctW: `${Math.round((r[by] / max) * 100)}%`,
@@ -176,10 +177,10 @@ async function webHistory(sites: SavedSite[], days: string[], buckets: Bucket[])
       },
     ],
     lists: [
-      { title: "Top pages", unit: "Page views", items: toList(mergeRows(current.map((d) => d.routes), "pageviews"), "pageviews", (k) => k || "/") },
-      { title: "Countries", unit: "Visitors", items: toList(mergeRows(current.map((d) => d.countries)), "visitors", (k) => (k ? countryName(k) : "Unknown")) },
-      { title: "Referrers", unit: "Visitors", items: toList(mergeRows(current.map((d) => d.referrers)), "visitors", (k) => k || "Direct") },
-      { title: "Devices", unit: "Visitors", items: toList(mergeRows(current.map((d) => d.devices)), "visitors", (k) => (k ? k[0].toUpperCase() + k.slice(1) : "Unknown")) },
+      { title: "Top pages", unit: "Page views", items: toList(current.map((d) => d.routes), "pageviews", (k) => k || "/") },
+      { title: "Countries", unit: "Visitors", items: toList(current.map((d) => d.countries), "visitors", (k) => (k ? countryName(k) : "Unknown")) },
+      { title: "Referrers", unit: "Visitors", items: toList(current.map((d) => d.referrers), "visitors", (k) => k || "Direct") },
+      { title: "Devices", unit: "Visitors", items: toList(current.map((d) => d.devices), "visitors", (k) => (k ? k[0].toUpperCase() + k.slice(1) : "Unknown")) },
     ],
     siteTotals:
       sites.length > 1

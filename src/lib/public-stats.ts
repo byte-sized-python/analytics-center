@@ -11,35 +11,38 @@ export const PUBLIC_STATS_TAG = "public-stats";
 const settingsDoc = () => db().collection("settings").doc("publicStats");
 
 async function computeTotals(): Promise<MetricValues> {
-  const web = db().collection("webDaily");
-  const [sums, countryDocs, latest, watch] = await Promise.all([
-    web.aggregate({ days: AggregateField.count(), visitors: AggregateField.sum("visitors"), pageviews: AggregateField.sum("pageviews") }).get(),
-    web.select("countries").get(),
+  // Summed here rather than with one multi-field aggregate(): Firestore needs a
+  // composite index for that, and the local emulator doesn't warn when it's missing.
+  const [web, latest, watch] = await Promise.all([
+    db().collection("webDaily").select("visitors", "pageviews", "countries").get(),
     db().collection("youtubeTotals").orderBy("date", "desc").limit(1).get(),
-    db().collection("youtubeDaily").aggregate({ days: AggregateField.count(), minutes: AggregateField.sum("estimatedMinutesWatched") }).get(),
+    db().collection("youtubeDaily").aggregate({ minutes: AggregateField.sum("estimatedMinutesWatched") }).get(),
   ]);
 
+  let visitors = 0;
+  let pageviews = 0;
   const countries = new Set<string>();
-  for (const doc of countryDocs.docs) {
+  for (const doc of web.docs) {
+    visitors += Number(doc.get("visitors") ?? 0);
+    pageviews += Number(doc.get("pageviews") ?? 0);
     for (const row of (doc.get("countries") as Row[] | undefined) ?? []) {
       if (row.key && row.key !== "Others" && row.visitors > 0) countries.add(row.key);
     }
   }
-  const { days: webDays, visitors, pageviews } = sums.data();
   const channel = latest.docs[0];
-  const { days: watchDays, minutes } = watch.data();
+  const { minutes } = watch.data();
   return {
-    visitors: webDays ? visitors : null,
-    pageviews: webDays ? pageviews : null,
-    countries: webDays ? countries.size : null,
+    visitors: web.empty ? null : visitors,
+    pageviews: web.empty ? null : pageviews,
+    countries: web.empty ? null : countries.size,
     youtubeSubscribers: channel ? Number(channel.get("subscriberCount")) : null,
     youtubeViews: channel ? Number(channel.get("viewCount")) : null,
     youtubeVideos: channel ? Number(channel.get("videoCount")) : null,
-    youtubeWatchHours: watchDays ? Math.round(minutes / 60) : null,
+    youtubeWatchHours: minutes ? Math.round(minutes / 60) : null,
   };
 }
 
-// Counting countries reads every saved day, so public traffic must not trigger
+// The web totals read every saved day, so public traffic must not trigger
 // it directly: that could use up Firestore's free daily reads.
 export const getTotals = unstable_cache(computeTotals, ["public-stats-totals"], {
   tags: [PUBLIC_STATS_TAG],
