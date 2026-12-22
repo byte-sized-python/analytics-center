@@ -8,7 +8,8 @@ export type TrendChartSeries = {
   areaFill: string;
   line: string;
   area: string;
-  points: { x: number; y: number }[];
+  /** null where there is no data, so hovering shows no dot. */
+  points: ({ x: number; y: number } | null)[];
 };
 
 export type TrendChartRow = {
@@ -84,7 +85,7 @@ export default function TrendChart({
           <path key={`${s.key}-area`} d={s.area} fill={s.areaFill} />
         ))}
         {series.map((s) => (
-          <path key={`${s.key}-line`} d={s.line} fill="none" stroke={s.color} strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          <path key={`${s.key}-line`} d={s.line} fill="none" stroke={s.color} strokeWidth="2.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
         ))}
         {hoverIndex !== null && (
           <line x1={hoverX} y1="0" x2={hoverX} y2={viewBoxHeight} stroke="var(--slate-300)" strokeWidth="1" vectorEffect="non-scaling-stroke" strokeDasharray="3 3" />

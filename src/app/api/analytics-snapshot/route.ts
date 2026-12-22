@@ -1,6 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
+import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { MAX_WEB_DAYS, runSnapshot } from "@/lib/analytics-snapshot";
+import { PUBLIC_STATS_TAG } from "@/lib/public-stats";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -32,6 +34,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await runSnapshot({ webDays, youtubeDays });
+    revalidateTag(PUBLIC_STATS_TAG, { expire: 0 });
     const failed = result.sites.some((s) => s.error) || Boolean(result.youtube.error);
     // A 500 marks the run as failed in the schedule's execution history.
     return NextResponse.json(result, { status: failed ? 500 : 200 });

@@ -19,6 +19,11 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Public on purpose: returns only the totals switched on in the Settings tab.
+  if (request.nextUrl.pathname === "/api/public-stats") {
+    return NextResponse.next();
+  }
+
   if (!isAuth0Configured()) {
     return notConfiguredResponse(request);
   }
