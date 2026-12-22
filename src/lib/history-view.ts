@@ -91,7 +91,7 @@ function pctChange(curr: number, prev: number | null) {
   return prev === null || prev === 0 ? null : ((curr - prev) / prev) * 100;
 }
 
-function toList(lists: (Row[] | undefined)[], by: "visitors" | "pageviews", label: (key: string) => string, limit = 8) {
+function toList(lists: (Row[] | undefined)[], by: "visitors" | "pageviews", label: (key: string) => string, limit = Infinity) {
   // Different raw keys can share a label (Vercel reports the home page as both "" and "/"), so merge again by label.
   const rows = mergeRows([mergeRows(lists).map((r) => ({ ...r, key: r.key === "Others" ? "Other" : label(r.key) }))], by);
   const total = rows.reduce((a, r) => a + r[by], 0) || 1;
@@ -160,6 +160,10 @@ async function webHistory(sites: SavedSite[], days: string[], buckets: Bucket[])
     .sort((a, b) => b.visitors - a.visitors);
   const siteMax = Math.max(1, ...siteTotals.map((s) => s.visitors));
 
+  const countries = toList(current.map((d) => d.countries), "visitors", (k) => (k ? countryName(k) : "Unknown"));
+  // Every country is listed, so the neighboring lists grow to match and the cards stay even.
+  const rows = Math.max(8, countries.length);
+
   return {
     savedDays: savedDays.length,
     kpis,
@@ -177,9 +181,9 @@ async function webHistory(sites: SavedSite[], days: string[], buckets: Bucket[])
       },
     ],
     lists: [
-      { title: "Top pages", unit: "Page views", items: toList(current.map((d) => d.routes), "pageviews", (k) => k || "/") },
-      { title: "Countries", unit: "Visitors", items: toList(current.map((d) => d.countries), "visitors", (k) => (k ? countryName(k) : "Unknown")) },
-      { title: "Referrers", unit: "Visitors", items: toList(current.map((d) => d.referrers), "visitors", (k) => k || "Direct") },
+      { title: "Top pages", unit: "Page views", items: toList(current.map((d) => d.routes), "pageviews", (k) => k || "/", rows) },
+      { title: "Countries", unit: "Visitors", items: countries },
+      { title: "Referrers", unit: "Visitors", items: toList(current.map((d) => d.referrers), "visitors", (k) => k || "Direct", rows) },
       { title: "Devices", unit: "Visitors", items: toList(current.map((d) => d.devices), "visitors", (k) => (k ? k[0].toUpperCase() + k.slice(1) : "Unknown")) },
     ],
     siteTotals:
