@@ -62,6 +62,9 @@ export function countryToPoint(code: string) {
   return { x: +x.toFixed(1), y: +y.toFixed(1), name: meta.name };
 }
 
+const regionNames = new Intl.DisplayNames("en", { type: "region" });
+
 export function countryName(code: string) {
-  return COUNTRY_META[code]?.name ?? code;
+  // Intl throws on anything that isn't shaped like a country code.
+  return COUNTRY_META[code]?.name ?? (/^[A-Z]{2}$/.test(code) ? regionNames.of(code) ?? code : code);
 }
