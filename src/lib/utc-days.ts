@@ -19,4 +19,14 @@ export function lastCompleteDays(nowMs: number, n: number): number[] {
   return Array.from({ length: n }, (_, i) => today - (n - i) * DAY_MS);
 }
 
+/**
+ * Which days a run still has to fetch, newest first. The newest `refresh` days
+ * are always fetched again; older ones only if they aren't saved yet, so a long
+ * backfill that gets cut off carries on where it stopped.
+ */
+export function daysToFetch(days: number[], saved: ReadonlySet<string>, refresh: number): number[] {
+  const newestFirst = [...days].sort((a, b) => b - a);
+  return newestFirst.filter((day, i) => i < refresh || !saved.has(dayKey(day)));
+}
+
 export { DAY_MS };

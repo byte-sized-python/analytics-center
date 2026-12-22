@@ -3,15 +3,20 @@
 // days: summing daily visitors equals any longer-range count Vercel would give.
 // Every write is a full overwrite keyed by site + day, so re-running any
 // range is safe and a missed run is repaired by the next one.
-import { FieldValue } from "firebase-admin/firestore";
+// Vercel allows 400 aggregate queries an hour and each site-day takes 4, so a
+// 31-day backfill of 4 sites can't finish in one run. Older days that are
+// already saved are skipped, so running it again an hour later finishes it.
+import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { db } from "./firestore";
 import { listProjects, queryVisitsAggregate, queryVisitsCount, type VercelProject, type WAAggregateRow } from "./vercel-api";
 import { getDailyReport } from "./youtube-analytics-api";
 import { getChannelSummary } from "./youtube-api";
-import { DAY_MS, dayKey, lastCompleteDays } from "./utc-days";
+import { DAY_MS, dayKey, daysToFetch, lastCompleteDays } from "./utc-days";
 
 // Vercel Hobby only answers queries for the latest 31 days.
 export const MAX_WEB_DAYS = 31;
+// Days rewritten on every run, even when already saved.
+export const REFRESH_WEB_DAYS = 3;
 // Vercel rejects limit > 100. Daily traffic is far below this; `truncated` flags it if not.
 const BREAKDOWN_LIMIT = 100;
 const BREAKDOWNS = { countries: "country", routes: "route", referrers: "referrerHostname", devices: "deviceType" } as const;
@@ -19,7 +24,8 @@ const BREAKDOWNS = { countries: "country", routes: "route", referrers: "referrer
 type BreakdownRow = { key: string; visitors: number; pageviews: number };
 
 export type SnapshotResult = {
-  sites: { name: string; days: number; error?: string }[];
+  /** `days` were saved by this run, `skipped` were saved by an earlier one, `remaining` still need a run. */
+  sites: { name: string; days: number; skipped: number; remaining: number; error?: string }[];
   youtube: { days: number; totals: boolean; error?: string };
 };
 
@@ -72,9 +78,31 @@ async function snapshotSite(project: VercelProject, nowMs: number, webDays: numb
     { merge: true }
   );
   const days = lastCompleteDays(nowMs, webDays);
+  const pending = daysToFetch(days, await savedWebDays(project.id, days), REFRESH_WEB_DAYS);
+  const skipped = days.length - pending.length;
+  let done = 0;
   // Newest first: if Vercel rejects the oldest day at the retention edge, the newer days are already saved.
-  for (const day of [...days].reverse()) await snapshotWebDay(project, day);
-  return { days: days.length };
+  try {
+    for (const day of pending) {
+      await snapshotWebDay(project, day);
+      done++;
+    }
+  } catch (err) {
+    return { days: done, skipped, remaining: pending.length - done, error: err instanceof Error ? err.message : String(err) };
+  }
+  return { days: done, skipped, remaining: 0 };
+}
+
+async function savedWebDays(siteId: string, days: number[]): Promise<Set<string>> {
+  if (days.length <= REFRESH_WEB_DAYS) return new Set();
+  const snap = await db()
+    .collection("webDaily")
+    .orderBy(FieldPath.documentId())
+    .startAt(`${siteId}_${dayKey(days[0])}`)
+    .endAt(`${siteId}_${dayKey(days[days.length - 1])}`)
+    .select()
+    .get();
+  return new Set(snap.docs.map((d) => d.id.slice(siteId.length + 1)));
 }
 
 async function snapshotYoutubeDaily(nowMs: number, youtubeDays: number) {
@@ -111,16 +139,16 @@ async function snapshotSites(names: string[], nowMs: number, webDays: number): P
     byName = new Map((await listProjects(100)).map((p) => [p.name, p]));
   } catch (err) {
     const error = `Listing Vercel projects failed: ${err instanceof Error ? err.message : String(err)}`;
-    return names.map((name) => ({ name, days: 0, error }));
+    return names.map((name) => ({ name, days: 0, skipped: 0, remaining: webDays, error }));
   }
   return Promise.all(
     names.map(async (name) => {
       const project = byName.get(name);
-      if (!project) return { name, days: 0, error: "No Vercel project with this name" };
+      if (!project) return { name, days: 0, skipped: 0, remaining: webDays, error: "No Vercel project with this name" };
       try {
         return { name, ...(await snapshotSite(project, nowMs, webDays)) };
       } catch (err) {
-        return { name, days: 0, error: err instanceof Error ? err.message : String(err) };
+        return { name, days: 0, skipped: 0, remaining: webDays, error: err instanceof Error ? err.message : String(err) };
       }
     })
   );
