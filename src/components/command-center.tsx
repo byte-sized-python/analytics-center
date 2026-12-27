@@ -1,13 +1,16 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { SiteMeta } from "@/lib/command-center-data";
 import { RANGE_META, type CommandCenterViewModel, type RangeKey } from "@/lib/analytics-view";
 import { worldDots } from "@/lib/world-dots";
-import YoutubeTab from "@/components/youtube-tab";
-import HistoryTab from "@/components/history-tab";
-import SettingsTab from "@/components/settings-tab";
 import TrendChart from "@/components/trend-chart";
+
+// Each of these loads its own data when opened, so their code can wait until then too.
+const YoutubeTab = dynamic(() => import("@/components/youtube-tab"));
+const HistoryTab = dynamic(() => import("@/components/history-tab"));
+const SettingsTab = dynamic(() => import("@/components/settings-tab"));
 
 type Tab = "vercel" | "youtube" | "history" | "settings";
 

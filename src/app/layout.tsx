@@ -17,6 +17,7 @@ const firaCode = Fira_Code({
 export const metadata: Metadata = {
   title: "Command Center — Analytics",
   description: "Vercel deployment command center",
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({
