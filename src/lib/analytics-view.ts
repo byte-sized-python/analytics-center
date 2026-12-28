@@ -93,15 +93,18 @@ export async function computeSiteView(sites: SiteMeta[], siteId: string, range: 
 
   const site = sites.find((s) => s.id === siteId) ?? sites[0];
 
+  // The selected site is also one bar of the comparison, so both use the same request.
+  const trendRequest = fetchTrend(site.id, since, until, rm.grain);
+
   const [trendRows, prevTrendRows, countryRows, deviceRows, refRows, refRowsPrev, routeRows, compareRows, deployments] = await Promise.all([
-    fetchTrend(site.id, since, until, rm.grain),
+    trendRequest,
     fetchTrend(site.id, prevSince, prevUntil, rm.grain),
     safe(queryVisitsAggregate({ projectId: site.id, since, until, by: "country", limit: 6 }), []),
     safe(queryVisitsAggregate({ projectId: site.id, since, until, by: "deviceType", limit: 5 }), []),
     safe(queryVisitsAggregate({ projectId: site.id, since, until, by: "referrerHostname", limit: 20 }), []),
     safe(queryVisitsAggregate({ projectId: site.id, since: prevSince, until: prevUntil, by: "referrerHostname", limit: 20 }), []),
     safe(queryVisitsAggregate({ projectId: site.id, since, until, by: "route", limit: 5 }), []),
-    Promise.all(sites.map((s) => fetchTrend(s.id, since, until, rm.grain))),
+    Promise.all(sites.map((s) => (s.id === site.id ? trendRequest : fetchTrend(s.id, since, until, rm.grain)))),
     safe(listDeployments(site.id, now - rm.ms), []),
   ]);
 
