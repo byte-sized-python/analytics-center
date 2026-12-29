@@ -30,6 +30,7 @@ Analytics Center is an internal dashboard for Byte-Sized Python leadership to vi
 - Time-range filtering and date comparison.
 - Page- and section-level analytics.
 - History tab: daily snapshots saved in Firestore, for looking back past the 31 days Vercel keeps.
+- Feedback tab: anonymous ratings from Koda Live, Koda Studio and Koda Learn, with charts and CSV downloads. Each app saves to this project's Firestore, so set the same `FIREBASE_SERVICE_ACCOUNT` (the full service account JSON, on one line) in all four projects on Vercel. The daily job deletes feedback after 365 days.
 - Public stats: `GET /api/public-stats` needs no sign-in and returns `{ "metrics": { ... } }` with only the totals switched on in the Settings tab. Every metric starts off.
 - Lightweight frontend built with TypeScript.
 - Designed for internal use and fast access.

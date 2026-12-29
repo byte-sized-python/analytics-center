@@ -10,9 +10,10 @@ import TrendChart from "@/components/trend-chart";
 // Each of these loads its own data when opened, so their code can wait until then too.
 const YoutubeTab = dynamic(() => import("@/components/youtube-tab"));
 const HistoryTab = dynamic(() => import("@/components/history-tab"));
+const FeedbackTab = dynamic(() => import("@/components/feedback-tab"));
 const SettingsTab = dynamic(() => import("@/components/settings-tab"));
 
-type Tab = "vercel" | "youtube" | "history" | "settings";
+type Tab = "vercel" | "youtube" | "history" | "feedback" | "settings";
 
 const RANGE_OPTIONS: { id: RangeKey; label: string }[] = [
   { id: "24h", label: "24h" },
@@ -145,6 +146,7 @@ export default function CommandCenter({
                 { id: "vercel" as const, label: "Vercel" },
                 { id: "youtube" as const, label: "YouTube" },
                 { id: "history" as const, label: "History" },
+                { id: "feedback" as const, label: "Feedback" },
                 { id: "settings" as const, label: "Settings" },
               ]
             ).map((t) => (
@@ -319,6 +321,7 @@ export default function CommandCenter({
                   { id: "vercel" as const, label: "Vercel" },
                   { id: "youtube" as const, label: "YouTube" },
                   { id: "history" as const, label: "History" },
+                  { id: "feedback" as const, label: "Feedback" },
                   { id: "settings" as const, label: "Settings" },
                 ]
               ).map((t) => (
@@ -434,6 +437,12 @@ export default function CommandCenter({
       {tab === "history" && (
         <div style={{ maxWidth: 1440, margin: "0 auto", padding: "26px 32px 72px" }} className="main-container">
           <HistoryTab />
+        </div>
+      )}
+
+      {tab === "feedback" && (
+        <div style={{ maxWidth: 1440, margin: "0 auto", padding: "26px 32px 72px" }} className="main-container">
+          <FeedbackTab />
         </div>
       )}
 

@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { MAX_WEB_DAYS, REFRESH_WEB_DAYS, runSnapshot } from "@/lib/analytics-snapshot";
+import { deleteExpiredFeedback } from "@/lib/feedback-store";
 import { PUBLIC_STATS_TAG } from "@/lib/public-stats";
 
 export const dynamic = "force-dynamic";
@@ -33,12 +34,18 @@ export async function GET(req: NextRequest) {
   const webDays = intParam(req, "days", REFRESH_WEB_DAYS, MAX_WEB_DAYS);
   const youtubeDays = intParam(req, "youtubeDays", 7, 5000);
 
+  // Runs on its own, so a Vercel or YouTube outage can't keep old feedback around.
+  const feedback = await deleteExpiredFeedback().then(
+    (deleted) => ({ deleted, error: undefined }),
+    (err) => ({ deleted: 0, error: err instanceof Error ? err.message : String(err) })
+  );
+
   try {
     const result = await runSnapshot({ webDays, youtubeDays });
     revalidateTag(PUBLIC_STATS_TAG, { expire: 0 });
-    const failed = result.sites.some((s) => s.error) || Boolean(result.youtube.error);
+    const failed = result.sites.some((s) => s.error) || Boolean(result.youtube.error) || Boolean(feedback.error);
     // A 500 marks the run as failed in the schedule's execution history.
-    return NextResponse.json(result, { status: failed ? 500 : 200 });
+    return NextResponse.json({ ...result, feedback }, { status: failed ? 500 : 200 });
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 });
   }
