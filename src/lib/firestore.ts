@@ -20,7 +20,14 @@ export function db(): Firestore {
   }
 
   const app = initializeApp({
+    projectId: account.project_id,
     credential: cert({ projectId: account.project_id, clientEmail: account.client_email, privateKey: account.private_key }),
   });
   return getFirestore(app);
+}
+
+/** The Firebase project FIREBASE_SERVICE_ACCOUNT belongs to. */
+export function projectId(): string {
+  db();
+  return getApps()[0].options.projectId ?? "";
 }
